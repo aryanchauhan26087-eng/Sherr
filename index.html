@@ -1,0 +1,903 @@
+<!-- ... existing code ... -->
+  <style>
+    /* =====================================================================
+       DUAL-THEME ARCHITECTURE (PROFESSIONAL LIGHT vs PERSONAL BLUSH PINK)
+       ===================================================================== */
+    :root, body[data-theme="pro"] {
+      --bg-base: #f4f7fb;
+      --bg-surface: #f8fafc;
+      --bg-card: rgba(255, 255, 255, 0.94);
+      --bg-card-solid: #ffffff;
+      --border-subtle: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0369a1;
+      --accent-hover: #075985;
+      --accent-soft: rgba(2, 132, 199, 0.10);
+      --accent-text: #0369a1;
+      --accent-secondary: #0d9488;
+      --scroll-track: #f1f5f9;
+      --scroll-thumb: #cbd5e1;
+      --card-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+      --body-bg-image:
+        radial-gradient(circle at 12% 14%, rgba(56, 189, 248, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 16%, rgba(13, 148, 136, 0.09), transparent 38%),
+        radial-gradient(circle at 60% 90%, rgba(99, 102, 241, 0.06), transparent 40%),
+        radial-gradient(rgba(100, 116, 139, 0.14) 1px, transparent 1px);
+      --body-bg-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+    }
+
+    body[data-theme="personal"] {
+/* ... existing code ... */
+        // Personal
+        perDaily: {},       // { 'YYYY-MM-DD': { mood, morning:[], emotions:[], people:[], selfCare:[], habits:{}, q1, q2, q3, q4, notes, reviewed } }
+        habits: DEFAULT_HABITS.map(h => ({ ...h })),
+        customChips: { morning: [], emotions: [], people: [], selfCare: [] },
+        perGoals: DEFAULT_PERSONAL_GOALS.map(g => ({ ...g })),
+        perTasks: [],       // [{ id, title, category, dueDate, priority, done, notes }]
+        perCommitments: [], // [{ id, title, date, time, category, withWho, status, notes }]
+        weeklyReviews: {},  // { 'W01': { wins, mistake, nextFocus } }
+        monthlyReviews: {}  // { '2027-01': { achievements, improve, notes } }
+      };
+    }
+
+    /* =========================================================================
+       2. STATE, LOCAL STORAGE & FIREBASE CLOUD SYNC ENGINE
+       ========================================================================= */
+    let appState = loadState();
+    let activeMode = 'pro'; // 'pro' | 'personal'
+    let activeView = 'pro-dashboard';
+    let selectedProDate = getRealTodayKey();
+    let selectedProCalMonth = selectedProDate.slice(0, 7);
+    let proDateViewMode = 'calendar'; // 'calendar' | 'list'
+    let selectedWeekId = findWeekForDate(getRealTodayKey());
+    let selectedPerDate = getRealTodayKey();
+    let selectedPerCalMonth = selectedPerDate.slice(0, 7);
+    let perDateViewMode = 'calendar';
+    let selectedHabitMonth = selectedPerDate.slice(0, 7);
+    let heatmapHabitFilter = 'ALL';
+    let moodTimeframe = 'all';
+    let brandChartMetric = 'views';
+    let crmFilterStage = 'ALL';
+    let crmSearch = '';
+    let contentFilterBrand = 'ALL';
+    let perTaskFilterTab = 'all';       // 'all' | 'tasks' | 'commitments'
+    let perTaskStatusFilter = 'active'; // 'active' | 'completed' | 'all'
+    let pendingPerTaskDate = '';
+
+    let activeCharts = [];
+// ... existing code ...
+              appState = {
+                ...createDefaultState(),
+                ...remote,
+                monthlyGoals: { ...createDefaultMonthlyGoals(), ...(remote.monthlyGoals || {}) },
+                customChips: { morning: [], emotions: [], people: [], selfCare: [], ...(remote.customChips || {}) },
+                perTasks: Array.isArray(remote.perTasks) ? remote.perTasks : [],
+                perCommitments: Array.isArray(remote.perCommitments) ? remote.perCommitments : []
+              };
+// ... existing code ...
+          return {
+            ...createDefaultState(),
+            ...parsed,
+            monthlyGoals: { ...createDefaultMonthlyGoals(), ...(parsed.monthlyGoals || {}) },
+            customChips: { morning: [], emotions: [], people: [], selfCare: [], ...(parsed.customChips || {}) },
+            perTasks: Array.isArray(parsed.perTasks) ? parsed.perTasks : [],
+            perCommitments: Array.isArray(parsed.perCommitments) ? parsed.perCommitments : []
+          };
+        }
+      } catch (err) {
+// ... existing code ...
+    function formatDisplayDate(key) {
+      const d = parseKey(key);
+      return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function formatShortDate(key) {
+      if (!key) return '';
+      const d = parseKey(key);
+      return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    }
+
+    function formatTime12h(timeStr) {
+      if (!timeStr || !timeStr.includes(':')) return '';
+      const [hStr, mStr] = timeStr.split(':');
+      const h = Number(hStr);
+      const suffix = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return `${h12}:${mStr} ${suffix}`;
+    }
+
+    function getRealTodayKey() {
+// ... existing code ...
+    const PER_NAV = [
+      { id: 'per-dashboard', label: 'Sanctuary Home',      icon: 'sparkles' },
+      { id: 'per-daily',     label: 'Daily Reflection',    icon: 'book-heart' },
+      { id: 'per-tasks',     label: 'Tasks & Commitments', icon: 'check-square' },
+      { id: 'per-mood',      label: 'Mood Dashboard',      icon: 'smile' },
+      { id: 'per-habits',    label: 'Habits & Heatmap',    icon: 'grid-3x3' },
+      { id: 'per-goals',     label: 'Personal Goals',      icon: 'compass' },
+      { id: 'per-reviews',   label: 'Reviews',             icon: 'calendar-range' },
+      { id: 'settings',      label: 'Settings & Sync',     icon: 'settings' }
+    ];
+// ... existing code ...
+          <!-- Executive Hero Banner with Inline SVG Skyline & Waveform -->
+          <div class="t-card rounded-2xl p-6 relative overflow-hidden">
+            <svg class="absolute right-0 bottom-0 h-full w-72 opacity-40 pointer-events-none" viewBox="0 0 320 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="proWave" x1="0" y1="0" x2="320" y2="140" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#0284c7" stop-opacity="0.85"/>
+                  <stop offset="1" stop-color="#0d9488" stop-opacity="0.35"/>
+                </linearGradient>
+              </defs>
+              <rect x="210" y="60" width="18" height="80" rx="2" fill="#e2e8f0"/>
+              <rect x="234" y="38" width="22" height="102" rx="2" fill="#cbd5e1"/>
+              <rect x="262" y="52" width="16" height="88" rx="2" fill="#e2e8f0"/>
+              <rect x="284" y="24" width="24" height="116" rx="2" fill="#cbd5e1"/>
+              <path d="M0 110 Q 50 95, 95 72 T 190 54 T 280 28 T 320 18" stroke="url(#proWave)" stroke-width="3" fill="none"/>
+              <circle cx="95" cy="72" r="4" fill="#0284c7"/>
+              <circle cx="190" cy="54" r="4" fill="#0d9488"/>
+              <circle cx="280" cy="28" r="5" fill="#0369a1"/>
+            </svg>
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p class="text-[11px] uppercase tracking-widest t-accent font-semibold mb-1">Executive Command Center · ${formatDisplayDate(todayKey)}</p>
+                <h2 class="text-2xl font-bold tracking-tight">Vektor Studioz & Media Operations</h2>
+                <p class="text-xs t-muted mt-1">Agency cashflow, content growth, trading discipline, and daily execution in one clean light workspace.</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="dashGoDailyBtn" class="px-3.5 py-2 rounded-lg t-btn-primary text-xs font-semibold">Assign Today's Tasks</button>
+                <button id="dashGoCrmBtn" class="px-3.5 py-2 rounded-lg t-btn-ghost text-xs font-medium">+ Add Lead</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 Live KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Agency Revenue</p>
+              <p class="text-xl font-bold mt-1 t-accent">${formatINR(totalAgencyRev)}</p>
+              <p class="text-[10px] t-muted mt-1">${activeClients} active clients</p>
+            </div>
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Jan 15 Milestone</p>
+              <p class="text-xl font-bold mt-1">${janPct}%</p>
+              <div class="w-full h-1.5 rounded-full bg-slate-200 mt-2 overflow-hidden">
+                <div class="h-full rounded-full bg-teal-600" style="width:${janPct}%"></div>
+              </div>
+            </div>
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Total Views</p>
+              <p class="text-xl font-bold mt-1 text-sky-700">${totalViews.toLocaleString('en-IN')}</p>
+              <p class="text-[10px] t-muted mt-1">${publishedCount} published</p>
+            </div>
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Trading Net P&L</p>
+              <p class="text-xl font-bold mt-1 ${tradingPnl >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatINR(tradingPnl)}</p>
+              <p class="text-[10px] t-muted mt-1">${appState.trades.length} logged trades</p>
+            </div>
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Trading Discipline</p>
+              <p class="text-xl font-bold mt-1 text-amber-600">${rulePct}%</p>
+              <p class="text-[10px] t-muted mt-1">Rules followed</p>
+            </div>
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Today's Tasks</p>
+              <p class="text-xl font-bold mt-1">${getProDayProgress(todayKey).pct}%</p>
+              <p class="text-[10px] t-muted mt-1">${getProDayProgress(todayKey).done}/${getProDayProgress(todayKey).total} completed</p>
+            </div>
+          </div>
+// ... existing code ...
+          <!-- 6 Interactive Light-Mode Analytics Charts -->
+          <div class="grid lg:grid-cols-2 gap-5">
+            <div class="t-card rounded-xl p-5">
+// ... existing code ...
+    function buildProCharts() {
+      const gridCol = 'rgba(15,23,42,0.07)';
+      const tickCol = '#475569';
+      const commonOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#334155', font: { size: 11 } } } },
+        scales: {
+          x: { grid: { color: gridCol }, ticks: { color: tickCol, font: { size: 10 } } },
+          y: { grid: { color: gridCol }, ticks: { color: tickCol, font: { size: 10 } } }
+        }
+      };
+
+      // 1. Monthly Agency Revenue Goal vs Actual
+      const revGoals = MONTHS_2027.map(m => Number(appState.monthlyGoals[m]?.revGoal) || 0);
+      const revActuals = MONTHS_2027.map(m => appState.crm.filter(l => getMonthShort(l.contactDate) === m).reduce((s, l) => s + calcCollectedRev(l), 0));
+      activeCharts.push(new Chart(document.getElementById('chartProRev'), {
+        type: 'line',
+        data: {
+          labels: MONTHS_2027,
+          datasets: [
+            { label: 'Goal (₹)', data: revGoals, borderColor: '#94a3b8', borderDash: [5, 5], tension: 0.3, pointRadius: 2 },
+            { label: 'Actual (₹)', data: revActuals, borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,0.12)', fill: true, tension: 0.3, pointRadius: 3 }
+          ]
+        },
+        options: commonOpts
+      }));
+
+      // 2. Monthly Content Views
+      const viewActuals = MONTHS_2027.map(m => appState.content.filter(c => getMonthShort(c.date) === m).reduce((s, c) => s + (Number(c.views) || 0), 0));
+      activeCharts.push(new Chart(document.getElementById('chartProViews'), {
+        type: 'bar',
+        data: {
+          labels: MONTHS_2027,
+          datasets: [{ label: 'Views', data: viewActuals, backgroundColor: '#0284c7', borderRadius: 5 }]
+        },
+        options: commonOpts
+      }));
+
+      // 3. Brand Performance
+      const brands = ['Educational Shorts', 'Hindi Documentary', 'Animated IG'];
+      const brandVals = brands.map(b => {
+        const list = appState.content.filter(c => c.brand === b);
+        return brandChartMetric === 'views'
+          ? list.reduce((s, c) => s + (Number(c.views) || 0), 0)
+          : list.filter(c => c.status === 'Published').length;
+      });
+      activeCharts.push(new Chart(document.getElementById('chartProBrands'), {
+        type: 'bar',
+        data: {
+          labels: brands,
+          datasets: [{ label: brandChartMetric === 'views' ? 'Total Views' : 'Published Videos', data: brandVals, backgroundColor: ['#0d9488', '#0284c7', '#6366f1'], borderRadius: 6 }]
+        },
+        options: commonOpts
+      }));
+
+      // 4. Pipeline Doughnut
+      const stages = ['New Lead', 'DM/Email Sent', 'Replied', 'Call Booked', 'Active Client', 'Closed Lost'];
+      const stageCounts = stages.map(st => appState.crm.filter(l => l.stage === st).length);
+      activeCharts.push(new Chart(document.getElementById('chartProPipeline'), {
+        type: 'doughnut',
+        data: {
+          labels: stages,
+          datasets: [{ data: stageCounts, backgroundColor: ['#94a3b8', '#0284c7', '#6366f1', '#f59e0b', '#0d9488', '#e11d48'], borderWidth: 1, borderColor: '#ffffff' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#334155', font: { size: 11 } } } } }
+      }));
+
+      // 5. Trading Equity Curve
+      const sortedTrades = [...appState.trades].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      let cum = 0;
+      const eqLabels = sortedTrades.map((t, i) => t.date ? t.date.slice(5) : `#${i + 1}`);
+      const eqData = sortedTrades.map(t => { cum += calcTradeMetrics(t).pnl; return cum; });
+      activeCharts.push(new Chart(document.getElementById('chartProEquity'), {
+        type: 'line',
+        data: {
+          labels: eqLabels.length ? eqLabels : ['Start'],
+          datasets: [{ label: 'Cumulative P&L (₹)', data: eqData.length ? eqData : [0], borderColor: '#059669', backgroundColor: 'rgba(5,150,105,0.12)', fill: true, tension: 0.25 }]
+        },
+        options: commonOpts
+      }));
+
+      // 6. Weekly Execution Rate
+      const activeWeeks = ALL_WEEKS.filter(w => getWeekProgress(w.id).total > 0).slice(-8);
+      const wSlice = activeWeeks.length ? activeWeeks : ALL_WEEKS.slice(0, 8);
+      activeCharts.push(new Chart(document.getElementById('chartProWeekly'), {
+        type: 'bar',
+        data: {
+          labels: wSlice.map(w => w.id),
+          datasets: [{ label: 'Completion %', data: wSlice.map(w => getWeekProgress(w.id).pct), backgroundColor: '#0369a1', borderRadius: 6 }]
+        },
+        options: { ...commonOpts, scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, max: 100 } } }
+      }));
+    }
+// ... existing code ...
+                    ${d.tasks.map(t => `
+                      <div class="flex items-center gap-2.5 p-2 rounded-lg t-surface">
+                        <input type="checkbox" data-pro-task-cb="${t.id}" ${t.done?'checked':''} class="w-4 h-4" />
+                        <span class="flex-1 text-xs ${t.done?'line-through t-muted':''}">${escapeHtml(t.text)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full t-btn-soft">${escapeHtml(t.cat)}</span>
+                        <button data-pro-task-del="${t.id}" class="text-rose-600 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    `).join('')}
+// ... existing code ...
+            <!-- 54-Week List -->
+            <div class="lg:col-span-4 t-card rounded-xl p-4 max-h-[560px] overflow-y-auto space-y-1.5">
+              ${ALL_WEEKS.map(w => {
+                const p = getWeekProgress(w.id);
+                const isActive = w.id === weekMeta.id;
+                return `
+                  <button data-wk="${w.id}" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs ${isActive?'t-btn-primary font-semibold':'t-surface'}">
+                    <span class="truncate">${w.label}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded ${isActive?'bg-white/25':'bg-slate-200 text-slate-700'}">${p.total ? p.pct + '%' : '—'}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+// ... existing code ...
+                    ${wData.goals.map(g => `
+                      <div class="flex items-center gap-2.5 p-2.5 rounded-lg t-surface">
+                        <input type="checkbox" data-wg-cb="${g.id}" ${g.done?'checked':''} class="w-4 h-4" />
+                        <span class="flex-1 text-xs ${g.done?'line-through t-muted':''}">${escapeHtml(g.text)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full t-btn-soft">${escapeHtml(g.cat)}</span>
+                        <button data-wg-del="${g.id}" class="text-rose-600 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    `).join('') || `<p class="text-xs t-muted italic">No goals set for this week yet.</p>`}
+// ... existing code ...
+                    ${wData.tasks.map(t => `
+                      <div class="flex items-center gap-2.5 p-2.5 rounded-lg t-surface">
+                        <input type="checkbox" data-wt-cb="${t.id}" ${t.done?'checked':''} class="w-4 h-4" />
+                        <span class="flex-1 text-xs ${t.done?'line-through t-muted':''}">${escapeHtml(t.text)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full ${t.prio==='High'?'bg-rose-100 text-rose-700':'t-btn-ghost'}">${escapeHtml(t.prio)}</span>
+                        <button data-wt-del="${t.id}" class="text-rose-600 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    `).join('') || `<p class="text-xs t-muted italic">No tasks added for this week yet.</p>`}
+// ... existing code ...
+                    <td class="p-3 font-semibold t-accent">${formatINR(calcCollectedRev(l))}</td>
+                    <td class="p-3 text-right">
+                      <button data-lead-del="${l.id}" class="text-rose-600 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </td>
+                  </tr>
+// ... existing code ...
+                      <td class="p-3"><input type="number" data-cnt-views="${c.id}" value="${c.views||0}" class="t-input px-2 py-1 text-xs w-20" /></td>
+                      <td class="p-3"><input type="number" data-cnt-likes="${c.id}" value="${c.likes||0}" class="t-input px-2 py-1 text-xs w-20" /></td>
+                      <td class="p-3 text-sky-700 font-semibold">${eng}%</td>
+                      <td class="p-3"><input type="number" data-cnt-rev="${c.id}" value="${c.revenue||0}" class="t-input px-2 py-1 text-xs w-20" /></td>
+                      <td class="p-3 text-right"><button data-cnt-del="${c.id}" class="text-rose-600 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
+                    </tr>
+// ... existing code ...
+            <div class="flex gap-2 text-xs">
+              <span class="px-3 py-1.5 rounded-lg t-surface">Net P&L: <strong class="${netPnl>=0?'text-emerald-700':'text-rose-600'}">${formatINR(netPnl)}</strong></span>
+              <span class="px-3 py-1.5 rounded-lg t-surface">Win Rate: <strong>${winRate}%</strong></span>
+              <span class="px-3 py-1.5 rounded-lg t-surface">Discipline: <strong class="text-amber-600">${rulePct}%</strong></span>
+            </div>
+// ... existing code ...
+                      <td class="p-3 t-muted">${formatINR(m.risk)}</td>
+                      <td class="p-3 font-bold ${m.pnl>=0?'text-emerald-700':'text-rose-600'}">${formatINR(m.pnl)}</td>
+                      <td class="p-3">${m.rMult.toFixed(2)}R</td>
+                      <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${t.ruleFollowed==='Yes'?'bg-emerald-100 text-emerald-700':'bg-rose-100 text-rose-700'}">${t.ruleFollowed}</span></td>
+                      <td class="p-3 text-right"><button data-tr-del="${t.id}" class="text-rose-600 hover:text-rose-700 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
+                    </tr>
+// ... existing code ...
+                      <td class="p-3 font-semibold t-accent">${formatINR(revAct)}</td>
+                      <td class="p-3"><input type="number" data-mg-views="${m}" value="${g.viewsGoal}" class="t-input px-2 py-1 text-xs w-24" /></td>
+                      <td class="p-3 text-sky-700 font-semibold">${viewsAct.toLocaleString('en-IN')}</td>
+                      <td class="p-3"><input type="number" data-mg-out="${m}" value="${g.outreachGoal}" class="t-input px-2 py-1 text-xs w-20" /></td>
+// ... existing code ...
+              <div class="flex gap-3 text-xs">
+                <span>Expenses: <strong class="text-rose-600">${formatINR(totalExp)}</strong></span>
+                <span>Savings: <strong class="text-emerald-700">${formatINR(totalSav)}</strong></span>
+              </div>
+// ... existing code ...
+              ${appState.finances.slice(0, 15).map(f => `
+                <div class="flex items-center justify-between p-2.5 rounded-lg t-surface text-xs">
+                  <span><strong class="${f.type==='Saving'?'text-emerald-700':'text-rose-600'}">${f.type}</strong> · ${escapeHtml(f.category)} <span class="t-muted ml-1">${f.date}</span></span>
+                  <div class="flex items-center gap-3">
+                    <span class="font-semibold">${formatINR(f.amount)}</span>
+                    <button data-fin-del="${f.id}" class="text-rose-600 hover:text-rose-700"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </div>
+              `).join('') || `<p class="text-xs t-muted">No expenses or savings logged yet.</p>`}
+// ... existing code ...
+    /* =========================================================================
+       12. PERSONAL VIEW 1: PERSONAL SANCTUARY HOME (BLUSH PINK + TREE ARTWORK)
+       ========================================================================= */
+    function renderPerDashboard() {
+      const todayKey = getRealTodayKey();
+      const td = getPerDay(todayKey);
+      const reviewedCount = Object.values(appState.perDaily).filter(d => d.reviewed || d.mood).length;
+      const streak = getHabitStreak();
+      const avgGoalPct = appState.perGoals.length ? Math.round(appState.perGoals.reduce((s, g) => s + (Number(g.progress)||0), 0) / appState.perGoals.length) : 0;
+      const moodObj = MOOD_OPTIONS.find(m => m.id === td.mood);
+      const openTodayTasks = (appState.perTasks || []).filter(t => !t.done && (!t.dueDate || t.dueDate <= todayKey)).slice(0, 5);
+      const upcomingComms = (appState.perCommitments || [])
+        .filter(c => c.status === 'Upcoming' && (!c.date || c.date >= todayKey))
+        .sort((a, b) => `${a.date||''} ${a.time||''}`.localeCompare(`${b.date||''} ${b.time||''}`))
+        .slice(0, 4);
+
+      const view = document.getElementById('appView');
+      view.innerHTML = `
+        <div class="space-y-6">
+          <!-- Serene Cherry Blossom Tree Hero Banner -->
+          <div class="t-card rounded-2xl p-6 relative overflow-hidden">
+            <svg class="absolute right-2 bottom-0 h-44 w-56 opacity-90 pointer-events-none" viewBox="0 0 220 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M120 180 C122 145, 118 115, 128 85 C135 65, 150 52, 165 42" stroke="#831843" stroke-width="7" stroke-linecap="round"/>
+              <path d="M123 125 C105 108, 86 98, 68 88" stroke="#831843" stroke-width="5" stroke-linecap="round"/>
+              <path d="M126 98 C142 90, 158 84, 178 82" stroke="#831843" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="72" cy="80" r="24" fill="#fbcfe8" fill-opacity="0.85"/>
+              <circle cx="100" cy="64" r="30" fill="#f9a8d4" fill-opacity="0.8"/>
+              <circle cx="138" cy="52" r="34" fill="#fbcfe8" fill-opacity="0.9"/>
+              <circle cx="170" cy="66" r="26" fill="#f472b6" fill-opacity="0.65"/>
+              <circle cx="152" cy="86" r="20" fill="#fce7f3" fill-opacity="0.85"/>
+              <circle cx="52" cy="96" r="14" fill="#f9a8d4" fill-opacity="0.7"/>
+              <circle cx="44" cy="130" r="3.5" fill="#ec4899" fill-opacity="0.6"/>
+              <circle cx="88" cy="148" r="2.5" fill="#db2777" fill-opacity="0.5"/>
+              <circle cx="185" cy="120" r="3" fill="#f472b6" fill-opacity="0.6"/>
+            </svg>
+            <div class="relative z-10 max-w-lg">
+              <p class="text-[11px] uppercase tracking-widest t-accent font-semibold mb-1">Personal Sanctuary · ${formatDisplayDate(todayKey)}</p>
+              <h2 class="text-2xl font-bold tracking-tight">Reflect, Breathe & Grow</h2>
+              <p class="text-xs t-muted mt-1 leading-relaxed">Keep your personal life calm and organized—your daily reflections, personal tasks, commitments, moods, and habits in one serene space.</p>
+              <div class="flex flex-wrap gap-2.5 mt-4">
+                <button id="perGoTodayBtn" class="px-4 py-2 rounded-lg t-btn-primary text-xs font-semibold">Log Today's Reflection</button>
+                <button id="perGoTasksBtn" class="px-4 py-2 rounded-lg t-btn-soft text-xs font-semibold">Tasks & Commitments</button>
+                <button id="perGoMoodBtn" class="px-4 py-2 rounded-lg t-btn-ghost text-xs font-medium">Mood Dashboard</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Personal KPI Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Today's Mood</p>
+              <p class="text-xl font-bold mt-1 t-accent">${moodObj ? `${moodObj.icon} ${moodObj.label}` : 'Not Logged'}</p>
+            </div>
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Open Personal Tasks</p>
+              <p class="text-xl font-bold mt-1">${(appState.perTasks || []).filter(t => !t.done).length}</p>
+            </div>
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Upcoming Commitments</p>
+              <p class="text-xl font-bold mt-1 t-accent">${(appState.perCommitments || []).filter(c => c.status === 'Upcoming').length}</p>
+            </div>
+            <div class="t-card rounded-xl p-4">
+              <p class="text-[11px] t-muted">Habit Streak (≥50%)</p>
+              <p class="text-xl font-bold mt-1">${streak} days</p>
+            </div>
+          </div>
+
+          <!-- Today's Personal Tasks & Upcoming Commitments Snapshot -->
+          <div class="grid lg:grid-cols-2 gap-5">
+            <div class="t-card rounded-xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-semibold">Today's Personal Tasks</h3>
+                <button id="perDashTasksLink" class="text-xs t-accent font-medium">Manage all →</button>
+              </div>
+              <div class="space-y-2">
+                ${openTodayTasks.length ? openTodayTasks.map(t => `
+                  <label class="flex items-center gap-3 p-2.5 rounded-lg t-surface cursor-pointer">
+                    <input type="checkbox" data-per-dash-task="${t.id}" ${t.done ? 'checked' : ''} class="w-4 h-4 rounded" />
+                    <span class="text-xs flex-1 ${t.done ? 'line-through t-muted' : ''}">${escapeHtml(t.title)}</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full t-btn-soft">${escapeHtml(t.category || 'Personal')}</span>
+                  </label>
+                `).join('') : `<p class="text-xs t-muted py-3 text-center t-surface rounded-lg">All clear for today. Add errands or personal tasks anytime.</p>`}
+              </div>
+            </div>
+
+            <div class="t-card rounded-xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-semibold">Upcoming Commitments</h3>
+                <button id="perDashCommsLink" class="text-xs t-accent font-medium">View schedule →</button>
+              </div>
+              <div class="space-y-2">
+                ${upcomingComms.length ? upcomingComms.map(c => `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg t-surface text-xs">
+                    <div class="min-w-0">
+                      <div class="font-medium truncate">${escapeHtml(c.title)}</div>
+                      <div class="text-[10px] t-muted">${escapeHtml(c.withWho ? `With ${c.withWho} · ` : '')}${escapeHtml(c.category || 'Commitment')}</div>
+                    </div>
+                    <span class="text-[10px] px-2 py-1 rounded-md t-btn-soft whitespace-nowrap">${formatShortDate(c.date)}${c.time ? ` · ${formatTime12h(c.time)}` : ''}</span>
+                  </div>
+                `).join('') : `<p class="text-xs t-muted py-3 text-center t-surface rounded-lg">No upcoming appointments or commitments scheduled.</p>`}
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Today's Mood Tapper + Personal Goals -->
+          <div class="grid lg:grid-cols-2 gap-5">
+            <div class="t-card rounded-xl p-5 space-y-4">
+              <h3 class="text-sm font-semibold">Quick Check-In: How do you feel today?</h3>
+              <div class="grid grid-cols-3 gap-2.5">
+                ${MOOD_OPTIONS.map(m => `
+                  <button data-quick-mood="${m.id}" class="p-3 rounded-xl border text-center transition-all ${td.mood===m.id ? 't-btn-primary border-transparent shadow-sm' : 't-surface hover:border-pink-400'}">
+                    <div class="text-xl mb-1">${m.icon}</div>
+                    <div class="text-xs font-semibold">${m.label}</div>
+                  </button>
+                `).join('')}
+              </div>
+              <div class="text-xs t-muted pt-2 border-t t-border">
+                Days reflected: <strong>${reviewedCount}/375</strong> · Self-care today: <strong>${td.selfCare.length}</strong> · People: <strong>${td.people.length}</strong>
+              </div>
+            </div>
+
+            <div class="t-card rounded-xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-semibold">2027 Personal Growth (${avgGoalPct}%)</h3>
+                <button id="perDashGoalsLink" class="text-xs t-accent font-medium">Manage →</button>
+              </div>
+              <div class="space-y-2.5">
+                ${appState.perGoals.slice(0, 5).map(g => `
+                  <div>
+                    <div class="flex justify-between text-xs mb-1">
+                      <span class="truncate pr-2">${escapeHtml(g.title)}</span>
+                      <span class="font-semibold t-accent">${g.progress}%</span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-pink-100 overflow-hidden">
+                      <div class="h-full rounded-full bg-pink-600" style="width:${g.progress}%"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('perGoTodayBtn').onclick = () => { selectedPerDate = todayKey; activeView = 'per-daily'; renderApp(); };
+      document.getElementById('perGoTasksBtn').onclick = () => { perTaskFilterTab = 'all'; activeView = 'per-tasks'; renderApp(); };
+      document.getElementById('perGoMoodBtn').onclick = () => { activeView = 'per-mood'; renderApp(); };
+      document.getElementById('perDashTasksLink').onclick = () => { perTaskFilterTab = 'tasks'; activeView = 'per-tasks'; renderApp(); };
+      document.getElementById('perDashCommsLink').onclick = () => { perTaskFilterTab = 'commitments'; activeView = 'per-tasks'; renderApp(); };
+      document.getElementById('perDashGoalsLink').onclick = () => { activeView = 'per-goals'; renderApp(); };
+      view.querySelectorAll('input[data-per-dash-task]').forEach(cb => {
+        cb.onchange = () => {
+          const t = (appState.perTasks || []).find(x => x.id === cb.dataset.perDashTask);
+          if (t) t.done = cb.checked;
+          saveState();
+          renderPerDashboard();
+          if (window.lucide) window.lucide.createIcons();
+        };
+      });
+      view.querySelectorAll('button[data-quick-mood]').forEach(btn => {
+        btn.onclick = () => {
+          td.mood = btn.dataset.quickMood;
+          saveState();
+          renderPerDashboard();
+          if (window.lucide) window.lucide.createIcons();
+        };
+      });
+    }
+// ... existing code ...
+                <!-- Synced Daily Habits -->
+                <div class="space-y-2.5 pt-3 border-t t-border">
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider t-muted">Daily Habits (${getPerHabitPct(selectedPerDate)}%)</h4>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    ${appState.habits.map(h => {
+                      const active = Boolean(d.habits && d.habits[h.id]);
+                      return `<button type="button" data-per-habit="${h.id}" class="chip-btn ${active?'active':''}">${active ? '✓ ' : ''}${escapeHtml(h.name)}</button>`;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <!-- Scheduled Personal Tasks & Commitments for This Date -->
+                ${(() => {
+                  const dateTasks = (appState.perTasks || []).filter(t => t.dueDate === selectedPerDate);
+                  const dateComms = (appState.perCommitments || []).filter(c => c.date === selectedPerDate);
+                  return `
+                    <div class="space-y-2.5 pt-3 border-t t-border">
+                      <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-semibold uppercase tracking-wider t-muted">Tasks & Commitments (${dateTasks.length + dateComms.length})</h4>
+                        <button type="button" id="jumpToPerTasksDate" class="text-[11px] t-accent font-semibold hover:underline">+ Add / Manage</button>
+                      </div>
+                      ${(dateTasks.length || dateComms.length) ? `
+                        <div class="space-y-1.5">
+                          ${dateComms.map(c => `
+                            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg t-surface text-xs">
+                              <span class="truncate font-medium ${c.status==='Completed'?'line-through t-muted':''}">${escapeHtml(c.title)}${c.time ? ` · ${formatTime12h(c.time)}` : ''}</span>
+                              <span class="text-[10px] px-2 py-0.5 rounded-full t-btn-soft shrink-0">${escapeHtml(c.category || 'Commitment')}</span>
+                            </div>
+                          `).join('')}
+                          ${dateTasks.map(t => `
+                            <label class="flex items-center gap-2.5 px-3 py-2 rounded-lg t-surface text-xs cursor-pointer">
+                              <input type="checkbox" data-daily-per-task="${t.id}" ${t.done?'checked':''} class="w-3.5 h-3.5" />
+                              <span class="flex-1 truncate ${t.done?'line-through t-muted':''}">${escapeHtml(t.title)}</span>
+                              <span class="text-[10px] px-2 py-0.5 rounded-full t-btn-ghost">${escapeHtml(t.category || 'Task')}</span>
+                            </label>
+                          `).join('')}
+                        </div>
+                      ` : `<p class="text-[11px] t-muted">No personal tasks or commitments scheduled for this date.</p>`}
+                    </div>
+                  `;
+                })()}
+
+                <!-- Evening Reflection Prompts -->
+// ... existing code ...
+      view.querySelectorAll('button[data-per-habit]').forEach(b => {
+        b.onclick = () => {
+          const hid = b.dataset.perHabit;
+          d.habits[hid] = !d.habits[hid];
+          saveState(); renderPerDaily();
+        };
+      });
+      const jumpBtn = document.getElementById('jumpToPerTasksDate');
+      if (jumpBtn) jumpBtn.onclick = () => { pendingPerTaskDate = selectedPerDate; activeView = 'per-tasks'; renderApp(); };
+      view.querySelectorAll('input[data-daily-per-task]').forEach(cb => {
+        cb.onchange = () => {
+          const t = (appState.perTasks || []).find(x => x.id === cb.dataset.dailyPerTask);
+          if (t) t.done = cb.checked;
+          saveState(); renderPerDaily();
+        };
+      });
+      view.querySelectorAll('textarea[data-per-q]').forEach(t => { t.oninput = () => { d[t.dataset.perQ] = t.value; saveState(); }; });
+      document.getElementById('perNotesInp').oninput = (e) => { d.notes = e.target.value; saveState(); };
+    }
+
+    /* =========================================================================
+       13B. PERSONAL VIEW: TASKS & COMMITMENTS
+       ========================================================================= */
+    function renderPerTasks() {
+      const todayKey = getRealTodayKey();
+      const defaultDate = pendingPerTaskDate || todayKey;
+      pendingPerTaskDate = '';
+
+      const tasks = appState.perTasks || (appState.perTasks = []);
+      const comms = appState.perCommitments || (appState.perCommitments = []);
+
+      const openTaskCount = tasks.filter(t => !t.done).length;
+      const doneTaskCount = tasks.filter(t => t.done).length;
+      const dueTodayCount = tasks.filter(t => !t.done && t.dueDate === todayKey).length;
+      const upcomingCommCount = comms.filter(c => c.status === 'Upcoming').length;
+
+      const prioOrder = { High: 0, Medium: 1, Low: 2 };
+      const filteredTasks = tasks
+        .filter(t => perTaskStatusFilter === 'all' ? true : (perTaskStatusFilter === 'active' ? !t.done : t.done))
+        .sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          const da = a.dueDate || '9999-12-31';
+          const db = b.dueDate || '9999-12-31';
+          if (da !== db) return da.localeCompare(db);
+          return (prioOrder[a.priority] ?? 1) - (prioOrder[b.priority] ?? 1);
+        });
+
+      const filteredComms = comms
+        .filter(c => perTaskStatusFilter === 'all' ? true : (perTaskStatusFilter === 'active' ? c.status === 'Upcoming' : c.status !== 'Upcoming'))
+        .sort((a, b) => `${a.date||'9999-12-31'} ${a.time||'23:59'}`.localeCompare(`${b.date||'9999-12-31'} ${b.time||'23:59'}`));
+
+      const taskCategories = ['Errands','Health & Fitness','Home & Family','Relationships','Self-Care','Personal Admin','Learning','Other'];
+      const commCategories = ['Appointment','Family Event','Social / Outing','Date / Partner','College / Personal','Health Checkup','Promise / Follow-Up','Other'];
+
+      const view = document.getElementById('appView');
+      view.innerHTML = `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b t-border pb-4">
+            <div>
+              <p class="text-xs uppercase tracking-widest t-accent font-semibold">Personal Life Organization</p>
+              <h2 class="text-2xl font-bold tracking-tight">Personal Tasks & Commitments</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="p-0.5 rounded-lg t-surface flex gap-0.5 text-xs">
+                ${[['all','All'],['tasks','Tasks'],['commitments','Commitments']].map(([id, lbl]) => `
+                  <button data-ptab="${id}" class="px-3 py-1.5 rounded-md font-medium ${perTaskFilterTab===id?'t-btn-primary':'t-muted'}">${lbl}</button>
+                `).join('')}
+              </div>
+              <select id="perTaskStatusSel" class="t-input px-2.5 py-1.5 text-xs font-medium">
+                <option value="active" ${perTaskStatusFilter==='active'?'selected':''}>Active / Upcoming</option>
+                <option value="completed" ${perTaskStatusFilter==='completed'?'selected':''}>Completed / Past</option>
+                <option value="all" ${perTaskStatusFilter==='all'?'selected':''}>Show All</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Summary KPI Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="t-card rounded-xl p-4"><p class="text-[11px] t-muted">Open Tasks</p><p class="text-xl font-bold mt-1 t-accent">${openTaskCount}</p></div>
+            <div class="t-card rounded-xl p-4"><p class="text-[11px] t-muted">Due Today</p><p class="text-xl font-bold mt-1">${dueTodayCount}</p></div>
+            <div class="t-card rounded-xl p-4"><p class="text-[11px] t-muted">Upcoming Commitments</p><p class="text-xl font-bold mt-1 t-accent">${upcomingCommCount}</p></div>
+            <div class="t-card rounded-xl p-4"><p class="text-[11px] t-muted">Completed Tasks</p><p class="text-xl font-bold mt-1">${doneTaskCount}</p></div>
+          </div>
+
+          <!-- SECTION 1: PERSONAL TASKS -->
+          ${(perTaskFilterTab === 'all' || perTaskFilterTab === 'tasks') ? `
+            <div class="t-card rounded-xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-semibold">Personal Tasks & Errands</h3>
+                  <p class="text-xs t-muted">Chores, personal admin, fitness errands, and everyday to-dos separate from business.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold t-btn-soft">${filteredTasks.length} shown</span>
+              </div>
+
+              <form id="addPerTaskForm" class="grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                <input type="text" id="perTaskTitleInp" placeholder="Add a personal task..." required class="t-input px-3 py-2 text-xs lg:col-span-2" />
+                <select id="perTaskCatInp" class="t-input px-2.5 py-2 text-xs">${taskCategories.map(c => `<option>${c}</option>`).join('')}</select>
+                <input type="date" id="perTaskDueInp" value="${defaultDate}" class="t-input px-2.5 py-2 text-xs" />
+                <select id="perTaskPrioInp" class="t-input px-2.5 py-2 text-xs"><option>Medium</option><option>High</option><option>Low</option></select>
+                <button type="submit" class="px-4 py-2 rounded-lg t-btn-primary text-xs font-semibold">+ Add Task</button>
+              </form>
+
+              <div class="space-y-2">
+                ${filteredTasks.length ? filteredTasks.map(t => {
+                  const isOverdue = !t.done && t.dueDate && t.dueDate < todayKey;
+                  const isToday = t.dueDate === todayKey;
+                  const prioCls = t.priority === 'High' ? 'bg-rose-100 text-rose-700' : (t.priority === 'Low' ? 't-btn-ghost' : 't-btn-soft');
+                  return `
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 rounded-xl t-surface">
+                      <input type="checkbox" data-ptask-cb="${t.id}" ${t.done?'checked':''} class="w-4 h-4 shrink-0" />
+                      <div class="flex-1 min-w-[160px]">
+                        <div class="text-xs font-medium ${t.done?'line-through t-muted':''}">${escapeHtml(t.title)}</div>
+                        ${t.notes ? `<div class="text-[11px] t-muted mt-0.5">${escapeHtml(t.notes)}</div>` : ''}
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[10px] px-2 py-0.5 rounded-full t-btn-ghost">${escapeHtml(t.category)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full font-medium ${prioCls}">${escapeHtml(t.priority)}</span>
+                        ${t.dueDate ? `<span class="text-[10px] px-2 py-0.5 rounded-full ${isOverdue?'bg-rose-600 text-white':(isToday?'t-btn-primary':'t-btn-soft')}">${isOverdue?'Overdue · ':''}${isToday?'Today':formatShortDate(t.dueDate)}</span>` : ''}
+                        <button type="button" data-ptask-del="${t.id}" class="text-rose-500 hover:text-rose-700 p-1" title="Delete task"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    </div>
+                  `;
+                }).join('') : `<div class="p-6 text-center text-xs t-muted t-surface rounded-xl">No personal tasks in this view. Add one above to get organized.</div>`}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- SECTION 2: COMMITMENTS & APPOINTMENTS -->
+          ${(perTaskFilterTab === 'all' || perTaskFilterTab === 'commitments') ? `
+            <div class="t-card rounded-xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-semibold">Commitments, Events & Promises</h3>
+                  <p class="text-xs t-muted">Track family events, appointments, hangouts, dates, and promises you want to keep.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold t-btn-soft">${filteredComms.length} shown</span>
+              </div>
+
+              <form id="addPerCommForm" class="grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                <input type="text" id="perCommTitleInp" placeholder="Commitment / Event name*" required class="t-input px-3 py-2 text-xs lg:col-span-2" />
+                <select id="perCommCatInp" class="t-input px-2.5 py-2 text-xs">${commCategories.map(c => `<option>${c}</option>`).join('')}</select>
+                <input type="date" id="perCommDateInp" value="${defaultDate}" required class="t-input px-2.5 py-2 text-xs" />
+                <input type="time" id="perCommTimeInp" class="t-input px-2.5 py-2 text-xs" />
+                <input type="text" id="perCommWhoInp" placeholder="With whom? (optional)" class="t-input px-3 py-2 text-xs lg:col-span-2" />
+                <input type="text" id="perCommNotesInp" placeholder="Location or quick note (optional)" class="t-input px-3 py-2 text-xs lg:col-span-3" />
+                <button type="submit" class="px-4 py-2 rounded-lg t-btn-primary text-xs font-semibold">+ Add Commitment</button>
+              </form>
+
+              <div class="space-y-2">
+                ${filteredComms.length ? filteredComms.map(c => {
+                  const isDone = c.status === 'Completed';
+                  const isCancelled = c.status === 'Cancelled';
+                  const statusBadge = isDone ? 'bg-pink-100 text-pink-700' : (isCancelled ? 'bg-slate-200 text-slate-600' : 't-btn-soft');
+                  return `
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 rounded-xl t-surface">
+                      <button type="button" data-pcomm-toggle="${c.id}" class="w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-colors ${isDone?'t-btn-primary border-transparent':'t-border hover:border-pink-500'}" title="${isDone?'Mark Upcoming':'Mark Completed'}">
+                        ${isDone ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                      </button>
+                      <div class="flex-1 min-w-[160px]">
+                        <div class="text-xs font-semibold ${isDone||isCancelled?'line-through t-muted':''}">${escapeHtml(c.title)}</div>
+                        <div class="text-[11px] t-muted mt-0.5 flex flex-wrap gap-x-2">
+                          <span>${formatShortDate(c.date)}${c.time ? ` · ${formatTime12h(c.time)}` : ''}</span>
+                          ${c.withWho ? `<span>· With ${escapeHtml(c.withWho)}</span>` : ''}
+                          ${c.notes ? `<span>· ${escapeHtml(c.notes)}</span>` : ''}
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[10px] px-2 py-0.5 rounded-full t-btn-ghost">${escapeHtml(c.category)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full font-medium ${statusBadge}">${escapeHtml(c.status)}</span>
+                        <button type="button" data-pcomm-cancel="${c.id}" class="text-[10px] t-muted hover:underline px-1.5">${isCancelled?'Restore':'Cancel'}</button>
+                        <button type="button" data-pcomm-del="${c.id}" class="text-rose-500 hover:text-rose-700 p-1" title="Delete commitment"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
+                    </div>
+                  `;
+                }).join('') : `<div class="p-6 text-center text-xs t-muted t-surface rounded-xl">No commitments in this view. Schedule appointments, events, or promises above.</div>`}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      view.querySelectorAll('button[data-ptab]').forEach(b => {
+        b.onclick = () => { perTaskFilterTab = b.dataset.ptab; renderPerTasks(); };
+      });
+      document.getElementById('perTaskStatusSel').onchange = (e) => { perTaskStatusFilter = e.target.value; renderPerTasks(); };
+
+      const taskForm = document.getElementById('addPerTaskForm');
+      if (taskForm) {
+        taskForm.onsubmit = (e) => {
+          e.preventDefault();
+          const title = document.getElementById('perTaskTitleInp').value.trim();
+          if (!title) return;
+          appState.perTasks.unshift({
+            id: uid('ptask'),
+            title,
+            category: document.getElementById('perTaskCatInp').value,
+            dueDate: document.getElementById('perTaskDueInp').value || '',
+            priority: document.getElementById('perTaskPrioInp').value,
+            done: false,
+            notes: ''
+          });
+          saveState();
+          renderPerTasks();
+          showToast('Personal task added.');
+        };
+      }
+
+      view.querySelectorAll('input[data-ptask-cb]').forEach(cb => {
+        cb.onchange = () => {
+          const t = appState.perTasks.find(x => x.id === cb.dataset.ptaskCb);
+          if (t) t.done = cb.checked;
+          saveState(); renderPerTasks();
+        };
+      });
+      view.querySelectorAll('button[data-ptask-del]').forEach(b => {
+        b.onclick = () => {
+          appState.perTasks = appState.perTasks.filter(x => x.id !== b.dataset.ptaskDel);
+          saveState(); renderPerTasks();
+        };
+      });
+
+      const commForm = document.getElementById('addPerCommForm');
+      if (commForm) {
+        commForm.onsubmit = (e) => {
+          e.preventDefault();
+          const title = document.getElementById('perCommTitleInp').value.trim();
+          if (!title) return;
+          appState.perCommitments.unshift({
+            id: uid('pcomm'),
+            title,
+            category: document.getElementById('perCommCatInp').value,
+            date: document.getElementById('perCommDateInp').value || todayKey,
+            time: document.getElementById('perCommTimeInp').value || '',
+            withWho: document.getElementById('perCommWhoInp').value.trim(),
+            notes: document.getElementById('perCommNotesInp').value.trim(),
+            status: 'Upcoming'
+          });
+          saveState();
+          renderPerTasks();
+          showToast('Commitment saved.');
+        };
+      }
+
+      view.querySelectorAll('button[data-pcomm-toggle]').forEach(b => {
+        b.onclick = () => {
+          const c = appState.perCommitments.find(x => x.id === b.dataset.pcommToggle);
+          if (c) c.status = c.status === 'Completed' ? 'Upcoming' : 'Completed';
+          saveState(); renderPerTasks();
+        };
+      });
+      view.querySelectorAll('button[data-pcomm-cancel]').forEach(b => {
+        b.onclick = () => {
+          const c = appState.perCommitments.find(x => x.id === b.dataset.pcommCancel);
+          if (c) c.status = c.status === 'Cancelled' ? 'Upcoming' : 'Cancelled';
+          saveState(); renderPerTasks();
+        };
+      });
+      view.querySelectorAll('button[data-pcomm-del]').forEach(b => {
+        b.onclick = () => {
+          appState.perCommitments = appState.perCommitments.filter(x => x.id !== b.dataset.pcommDel);
+          saveState(); renderPerTasks();
+        };
+      });
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    /* =========================================================================
+       14. PERSONAL VIEW 3: MOOD TRACKER DASHBOARD + YEAR IN PIXELS
+       ========================================================================= */
+// ... existing code ...
+          <div class="t-card rounded-xl p-5 space-y-4">
+            <h3 class="text-sm font-semibold">Export Spreadsheets (CSV)</h3>
+            <div class="flex flex-wrap gap-3">
+              <button id="expProDailyCsv" class="px-4 py-2 rounded-lg t-btn-ghost text-xs font-medium">Pro Daily Tasks CSV</button>
+              <button id="expCrmCsv" class="px-4 py-2 rounded-lg t-btn-ghost text-xs font-medium">Agency CRM CSV</button>
+              <button id="expTradeCsv" class="px-4 py-2 rounded-lg t-btn-ghost text-xs font-medium">Trading Journal CSV</button>
+              <button id="expPerMoodCsv" class="px-4 py-2 rounded-lg t-btn-ghost text-xs font-medium">Personal Mood & Reflections CSV</button>
+              <button id="expPerTasksCsv" class="px-4 py-2 rounded-lg t-btn-ghost text-xs font-medium">Personal Tasks & Commitments CSV</button>
+            </div>
+          </div>
+// ... existing code ...
+            appState = {
+              ...createDefaultState(),
+              ...parsed,
+              monthlyGoals: { ...createDefaultMonthlyGoals(), ...(parsed.monthlyGoals || {}) },
+              customChips: { morning: [], emotions: [], people: [], selfCare: [], ...(parsed.customChips || {}) },
+              perTasks: Array.isArray(parsed.perTasks) ? parsed.perTasks : [],
+              perCommitments: Array.isArray(parsed.perCommitments) ? parsed.perCommitments : []
+            };
+// ... existing code ...
+      document.getElementById('expPerMoodCsv').onclick = () => {
+        const rows = [['Date','Mood','HabitPct','Morning','Emotions','People','SelfCare']];
+        ALL_DATES.forEach(k => {
+          const d = appState.perDaily[k];
+          if (d && (d.mood || d.reviewed)) rows.push([k, d.mood, getPerHabitPct(k), `"${d.morning.join('; ')}"`, `"${d.emotions.join('; ')}"`, `"${d.people.join('; ')}"`, `"${d.selfCare.join('; ')}"`]);
+        });
+        downloadFile('personal-mood-2027.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+      };
+      document.getElementById('expPerTasksCsv').onclick = () => {
+        const rows = [['Type','Title','Category','Date','Time','PriorityOrWith','Status','Notes']];
+        (appState.perTasks || []).forEach(t => rows.push(['Task', `"${(t.title||'').replace(/"/g,'""')}"`, t.category, t.dueDate||'', '', t.priority, t.done?'Completed':'Open', `"${(t.notes||'').replace(/"/g,'""')}"`]));
+        (appState.perCommitments || []).forEach(c => rows.push(['Commitment', `"${(c.title||'').replace(/"/g,'""')}"`, c.category, c.date||'', c.time||'', `"${(c.withWho||'').replace(/"/g,'""')}"`, c.status, `"${(c.notes||'').replace(/"/g,'""')}"`]));
+        downloadFile('personal-tasks-commitments-2027.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv');
+      };
+// ... existing code ...
+        case 'per-dashboard': renderPerDashboard(); break;
+        case 'per-daily':     renderPerDaily(); break;
+        case 'per-tasks':     renderPerTasks(); break;
+        case 'per-mood':      renderPerMood(); break;
+// ... existing code ...
